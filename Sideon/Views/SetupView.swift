@@ -98,15 +98,11 @@ struct SetupView: View {
         .background(Theme.background)
         .navigationTitle("Setup")
         .navigationBarTitleDisplayMode(.inline)
-        .onAppear { scrollCalibration(proxy) }
-        .onChange(of: screenshots.anchor) { _, _ in scrollCalibration(proxy) }
-        }
-    }
-
-    private func scrollCalibration(_ proxy: ScrollViewProxy) {
-        guard screenshots.anchor == "calibration" else { return }
-        DispatchQueue.main.async {
+        .task(id: screenshots.anchor) {
+            guard screenshots.anchor == "calibration" else { return }
+            try? await Task.sleep(nanoseconds: 250_000_000)
             proxy.scrollTo("calibration", anchor: .top)
+        }
         }
     }
 

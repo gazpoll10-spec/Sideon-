@@ -65,16 +65,21 @@ final class ScreenshotDirector: ObservableObject {
         setClubFilter("all")
         anchor = nil
         show([.setup])
-        try? await Task.sleep(nanoseconds: 700_000_000)
+        try? await Task.sleep(nanoseconds: 800_000_000)
         await signal("setup")
 
+        // Pop and push again so SetupView is created with the calibration anchor
+        // already set. Changing the anchor on the existing screen did not scroll.
         anchor = "calibration"
-        try? await Task.sleep(nanoseconds: 700_000_000)
+        show([])
+        try? await Task.sleep(nanoseconds: 350_000_000)
+        show([.setup])
+        try? await Task.sleep(nanoseconds: 900_000_000)
         await signal("setup-calibration")
 
         anchor = nil
-        show([.setup, .capture(screenshotDraft)])
-        try? await Task.sleep(nanoseconds: 1_400_000_000)
+        show([.capture(screenshotDraft)])
+        try? await Task.sleep(nanoseconds: 1_600_000_000)
         await signal("capture")
 
         anchor = nil
