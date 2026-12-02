@@ -8,7 +8,8 @@ on:
 jobs:
   core-tests:
     name: Core tests (Linux)
-    runs-on: ubuntu-latest
+    # ubuntu-latest is 26.04, which swift-actions/setup-swift@v2 does not support.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: swift-actions/setup-swift@v2
@@ -19,7 +20,9 @@ jobs:
 
   ios-simulator:
     name: iOS simulator build
-    runs-on: macos-latest
+    # macos-latest is macOS 26 arm64, which failed to acquire a runner
+    # ("not acquired by Runner of type hosted"). macos-15 is the other standard image.
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
       - name: Test the Swift package
@@ -39,7 +42,9 @@ jobs:
     # workflow_dispatch is the documented path. Push to main also builds the IPA
     # so a sideloadable artifact exists without a manual run.
     if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
-    runs-on: macos-latest
+    # macos-latest is macOS 26 arm64, which failed to acquire a runner
+    # ("not acquired by Runner of type hosted"). macos-15 is the other standard image.
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
       - name: Archive without a signing identity
