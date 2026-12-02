@@ -5,8 +5,8 @@ import SwiftUI
 struct ShotDetailView: View {
     let id: UUID
     @Query(sort: \ShotRecord.createdAt, order: .reverse) private var shots: [ShotRecord]
-    @Environment(\.modelContext) private var modelContext
-    @Environment(\.dismiss) private var dismiss
+    @SwiftUI.Environment(\.modelContext) private var modelContext
+    @SwiftUI.Environment(\.dismiss) private var dismiss
     @State private var confirmDelete = false
 
     private var shot: ShotRecord? {

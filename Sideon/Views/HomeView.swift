@@ -4,7 +4,7 @@ import SwiftUI
 
 struct HomeView: View {
     @Query(sort: \ShotRecord.createdAt, order: .reverse) private var shots: [ShotRecord]
-    @Environment(\.modelContext) private var modelContext
+    @SwiftUI.Environment(\.modelContext) private var modelContext
     @State private var path = NavigationPath()
     @State private var clubFilter = "all"
 

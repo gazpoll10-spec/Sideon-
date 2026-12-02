@@ -8,7 +8,7 @@ struct CaptureView: View {
     var onSaved: (MeasuredShot, Double) -> Void
 
     @StateObject private var camera = CameraController()
-    @Environment(\.verticalSizeClass) private var verticalSize
+    @SwiftUI.Environment(\.verticalSizeClass) private var verticalSize
     @State private var direction: FlightDirection
     @State private var ball: DetectedBall?
     @State private var useManual = false
