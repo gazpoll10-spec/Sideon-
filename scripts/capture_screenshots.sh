@@ -117,6 +117,7 @@ shoot setup 01-setup.png
 shoot setup-calibration 02-setup-calibration.png
 shoot capture 03-capture.png
 shoot detail 04-shot-detail.png
+shoot detail-replay 14-impact-replay.png
 shoot detail-trajectory 05-shot-trajectory.png
 shoot detail-topdown 08-shot-topdown.png
 shoot detail-normalised 09-shot-normalised.png
@@ -124,6 +125,7 @@ shoot detail-actual 12-actual-carry.png
 shoot history-dispersion 10-history-dispersion.png
 shoot setup-normalise 11-setup-normalise.png
 shoot trackman 13-trackman-compare.png
+shoot setup-camera 15-camera-position.png
 wait_for done
 
 echo "Screenshots:"

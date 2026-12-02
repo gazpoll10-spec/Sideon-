@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
   push:
     branches:
-      - cursor/sideon-screenshots-8523
+      - cursor/impact-replay-8523
 
 jobs:
   screenshots:

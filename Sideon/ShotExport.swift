@@ -1,6 +1,13 @@
 import Foundation
 import GolfLaunchCore
 
+struct SavedClip {
+    var url: URL
+    var impactIndex: Int
+    var frameCount: Int
+    var impactTime: Double
+}
+
 enum ShotExport {
     struct Payload: Codable {
         var exportedAt: Date

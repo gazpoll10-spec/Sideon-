@@ -11,6 +11,7 @@ struct SessionDraft: Hashable {
     var cameraDistanceMetres: Double
     var flightDirection: FlightDirection
     var cameraSide: CameraSide
+    var cameraPlacement: CameraPlacement
 
     var environment: Environment {
         Environment(

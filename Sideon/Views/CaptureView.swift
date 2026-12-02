@@ -5,7 +5,7 @@ import UIKit
 
 struct CaptureView: View {
     let draft: SessionDraft
-    var onSaved: (MeasuredShot, Double, ShotLog?, URL?) -> Void
+    var onSaved: (MeasuredShot, Double, ShotLog?, SavedClip?) -> Void
 
     @StateObject private var camera = CameraController()
     @SwiftUI.Environment(\.verticalSizeClass) private var verticalSize
@@ -22,7 +22,7 @@ struct CaptureView: View {
     @State private var processing = false
     @State private var failure: String?
 
-    init(draft: SessionDraft, onSaved: @escaping (MeasuredShot, Double, ShotLog?, URL?) -> Void) {
+    init(draft: SessionDraft, onSaved: @escaping (MeasuredShot, Double, ShotLog?, SavedClip?) -> Void) {
         self.draft = draft
         self.onSaved = onSaved
         _direction = State(initialValue: draft.flightDirection)
@@ -109,6 +109,11 @@ struct CaptureView: View {
                     .foregroundStyle(Theme.muted)
                     .fixedSize(horizontal: false, vertical: true)
             } else {
+                if !draft.cameraPlacement.isTrackingSetup {
+                    Text("Face-on. The clip still records the face closing. Speed and launch from this angle may be off.")
+                        .font(.caption)
+                        .foregroundStyle(Theme.amber)
+                }
                 Text(camera.statusText)
                     .font(.footnote)
                     .foregroundStyle(Theme.muted)
@@ -412,6 +417,7 @@ struct CaptureView: View {
             let tracked = BallTracker.track(frames: images, times: times, options: options)
             let outcome: Result<MeasuredShot, AnalysisError>
             var savedLog: ShotLog?
+            var impactTime = 0.0
             switch tracked {
             case .failure(let error):
                 outcome = .failure(error)
@@ -423,15 +429,30 @@ struct CaptureView: View {
                     environment: environment,
                     frameRate: fps
                 )
+                impactTime = track.flight.first?.time ?? track.restTime
                 if case .success(let shot) = outcome {
                     savedLog = ShotLog.from(track: track, calibration: calibration, framesPerSecond: fps, shot: shot)
+                }
+            }
+            let keep = UserDefaults.standard.object(forKey: "sideon.keepClips") as? Bool ?? true
+            let rate = max(30, Int(fps.rounded()))
+            var clip: SavedClip?
+            if keep, case .success = outcome, let taken = camera.impactClip(around: impactTime) {
+                let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).mp4")
+                if (try? await ImpactClipWriter.write(frames: taken.frames, framesPerSecond: rate, to: url)) != nil {
+                    clip = SavedClip(
+                        url: url,
+                        impactIndex: taken.impactIndex,
+                        frameCount: taken.frames.count,
+                        impactTime: Double(taken.impactIndex) / Double(rate)
+                    )
                 }
             }
             await MainActor.run {
                 processing = false
                 switch outcome {
                 case .success(let shot):
-                    onSaved(shot, fps, savedLog, nil)
+                    onSaved(shot, fps, savedLog, clip)
                 case .failure(let error):
                     failure = AnalysisMessages.text(for: error)
                 }
