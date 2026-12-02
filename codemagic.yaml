@@ -1,0 +1,65 @@
+# Codemagic can build Sideon and send it to TestFlight without a Mac.
+# The integration name below must match the App Store Connect key you add in
+# Codemagic (Team settings → Integrations). See README.md.
+workflows:
+  pr-checks:
+    name: Tests and simulator build
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    triggering:
+      events:
+        - push
+        - pull_request
+      branch_patterns:
+        - pattern: "*"
+          include: true
+    environment:
+      xcode: latest
+    scripts:
+      - name: Test the Swift package
+        script: swift test
+      - name: Build for the iOS Simulator
+        script: |
+          xcodebuild \
+            -project Sideon.xcodeproj \
+            -scheme Sideon \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+  ios-testflight:
+    name: Sideon TestFlight
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    triggering:
+      events:
+        - tag
+      tag_patterns:
+        - pattern: "v*"
+          include: true
+    integrations:
+      app_store_connect: Sideon App Store Connect
+    environment:
+      xcode: latest
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: app.sideon.monitor
+      vars:
+        XCODE_SCHEME: Sideon
+    scripts:
+      - name: Test the Swift package
+        script: swift test
+      - name: Apply signing profiles
+        script: xcode-project use-profiles
+      - name: Build the IPA
+        script: |
+          xcode-project build-ipa \
+            --project "$CM_BUILD_DIR/Sideon.xcodeproj" \
+            --scheme "$XCODE_SCHEME"
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true

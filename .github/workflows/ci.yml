@@ -1,0 +1,70 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  core-tests:
+    name: Core tests (Linux)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: swift-actions/setup-swift@v2
+        with:
+          swift-version: "6.0.3"
+      - name: Test the flight model and tracker
+        run: swift test
+
+  ios-simulator:
+    name: iOS simulator build
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test the Swift package
+        run: swift test
+      - name: Build Sideon for the simulator
+        run: |
+          xcodebuild \
+            -project Sideon.xcodeproj \
+            -scheme Sideon \
+            -destination 'generic/platform=iOS Simulator' \
+            -configuration Debug \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+  unsigned-ipa:
+    name: Unsigned IPA
+    # workflow_dispatch is the documented path. Push to main also builds the IPA
+    # so a sideloadable artifact exists without a manual run.
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Archive without a signing identity
+        run: |
+          xcodebuild \
+            -project Sideon.xcodeproj \
+            -scheme Sideon \
+            -destination 'generic/platform=iOS' \
+            -configuration Release \
+            -archivePath "$RUNNER_TEMP/Sideon.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            archive
+      - name: Pack an IPA Sideloadly can re-sign
+        run: |
+          APP="$RUNNER_TEMP/Sideon.xcarchive/Products/Applications/Sideon.app"
+          codesign --force --sign - "$APP" || true
+          mkdir -p "$RUNNER_TEMP/Payload"
+          cp -R "$APP" "$RUNNER_TEMP/Payload/"
+          (cd "$RUNNER_TEMP" && zip -r Sideon-unsigned.ipa Payload)
+          mkdir -p build
+          mv "$RUNNER_TEMP/Sideon-unsigned.ipa" build/Sideon-unsigned.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Sideon-unsigned-ipa
+          path: build/Sideon-unsigned.ipa
+          if-no-files-found: error
