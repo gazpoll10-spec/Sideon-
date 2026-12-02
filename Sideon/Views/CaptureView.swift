@@ -42,7 +42,7 @@ struct CaptureView: View {
 
                 if processing {
                     processingOverlay
-                } else if camera.authorization == .denied || camera.authorization == .restricted || camera.unsupportedCamera {
+                } else if cameraBlocked && !screenshotTour {
                     unavailable
                 } else {
                     controls
@@ -219,6 +219,17 @@ struct CaptureView: View {
         .padding(24)
         .background(Theme.background.opacity(0.92), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         .padding(.bottom, 40)
+    }
+
+    /// Screenshot runs still use this view. A simulator has no camera picture, so the
+    /// calibration controls stay on the black preview instead of being replaced by the
+    /// "no camera" card. The status line is still the camera controller's own text.
+    private var screenshotTour: Bool {
+        CommandLine.arguments.contains("-screenshotTour")
+    }
+
+    private var cameraBlocked: Bool {
+        camera.authorization == .denied || camera.authorization == .restricted || camera.unsupportedCamera
     }
 
     private var fpsBadge: String {

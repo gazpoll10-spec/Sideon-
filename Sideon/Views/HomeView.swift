@@ -7,6 +7,7 @@ struct HomeView: View {
     @SwiftUI.Environment(\.modelContext) private var modelContext
     @State private var path = NavigationPath()
     @State private var clubFilter = "all"
+    private let screenshots = ScreenshotDirector.shared
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -49,6 +50,10 @@ struct HomeView: View {
                 )
             }
             .toolbar(.hidden, for: .navigationBar)
+            .onAppear {
+                screenshots.attach(path: $path, clubFilter: $clubFilter)
+                screenshots.startIfNeeded(context: modelContext)
+            }
             .navigationDestination(for: Route.self) { route in
                 switch route {
                 case .setup:

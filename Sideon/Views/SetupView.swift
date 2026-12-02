@@ -13,8 +13,10 @@ struct SetupView: View {
     @AppStorage("sideon.cameraDistance") private var cameraDistance = 2.5
     @AppStorage("sideon.flightDirection") private var directionRaw = FlightDirection.imageRight.rawValue
     @AppStorage("sideon.cameraSide") private var sideRaw = CameraSide.rightOfTarget.rawValue
+    @ObservedObject private var screenshots = ScreenshotDirector.shared
 
     var body: some View {
+        ScrollViewReader { proxy in
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 VStack(alignment: .leading, spacing: 8) {
@@ -62,6 +64,7 @@ struct SetupView: View {
                 }
                 .padding(14)
                 .background(Theme.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .id("calibration")
 
                 VStack(alignment: .leading, spacing: 10) {
                     Eyebrow(text: "Which way is the target")
@@ -95,6 +98,16 @@ struct SetupView: View {
         .background(Theme.background)
         .navigationTitle("Setup")
         .navigationBarTitleDisplayMode(.inline)
+        .onAppear { scrollCalibration(proxy) }
+        .onChange(of: screenshots.anchor) { _, _ in scrollCalibration(proxy) }
+        }
+    }
+
+    private func scrollCalibration(_ proxy: ScrollViewProxy) {
+        guard screenshots.anchor == "calibration" else { return }
+        DispatchQueue.main.async {
+            proxy.scrollTo("calibration", anchor: .top)
+        }
     }
 
     private var windText: String {

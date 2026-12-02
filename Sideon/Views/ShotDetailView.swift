@@ -8,6 +8,7 @@ struct ShotDetailView: View {
     @SwiftUI.Environment(\.modelContext) private var modelContext
     @SwiftUI.Environment(\.dismiss) private var dismiss
     @State private var confirmDelete = false
+    @ObservedObject private var screenshots = ScreenshotDirector.shared
 
     private var shot: ShotRecord? {
         shots.first { $0.id == id }
@@ -48,6 +49,7 @@ struct ShotDetailView: View {
     }
 
     private func content(_ shot: ShotRecord) -> some View {
+        ScrollViewReader { proxy in
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 HStack(alignment: .lastTextBaseline, spacing: 8) {
@@ -100,6 +102,7 @@ struct ShotDetailView: View {
                     carryYards: shot.carryYards,
                     apexYards: shot.apexYards
                 )
+                .id("trajectory")
 
                 Text(conditionsLine(shot))
                     .font(.caption)
@@ -107,6 +110,16 @@ struct ShotDetailView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             .padding(20)
+        }
+        .onAppear { scrollToPlot(proxy) }
+        .onChange(of: screenshots.anchor) { _, _ in scrollToPlot(proxy) }
+        }
+    }
+
+    private func scrollToPlot(_ proxy: ScrollViewProxy) {
+        guard screenshots.anchor == "trajectory" else { return }
+        DispatchQueue.main.async {
+            proxy.scrollTo("trajectory", anchor: .top)
         }
     }
 
