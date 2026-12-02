@@ -105,21 +105,37 @@ enum ImpactClipWriter {
         if FileManager.default.fileExists(atPath: url.path) {
             try FileManager.default.removeItem(at: url)
         }
-        let writer = try AVAssetWriter(outputURL: url, fileType: .mp4)
-        let settings = videoSettings(width: first.width, height: first.height)
-        let input = AVAssetWriterInput(mediaType: .video, outputSettings: settings)
-        input.expectsMediaDataInRealTime = false
-        let adaptor = AVAssetWriterInputPixelBufferAdaptor(
-            assetWriterInput: input,
-            sourcePixelBufferAttributes: [
-                kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
-                kCVPixelBufferWidthKey as String: first.width,
-                kCVPixelBufferHeightKey as String: first.height
-            ]
-        )
-        guard writer.canAdd(input) else { throw ClipError.unwritable }
-        writer.add(input)
-        guard writer.startWriting() else { throw writer.error ?? ClipError.unwritable }
+        let codecs: [AVVideoCodecType] = [.hevc, .h264]
+        var writer: AVAssetWriter?
+        var input: AVAssetWriterInput?
+        var adaptor: AVAssetWriterInputPixelBufferAdaptor?
+        var lastError: Error = ClipError.unwritable
+        for codec in codecs {
+            if FileManager.default.fileExists(atPath: url.path) {
+                try? FileManager.default.removeItem(at: url)
+            }
+            let candidate = try AVAssetWriter(outputURL: url, fileType: .mp4)
+            let videoInput = AVAssetWriterInput(mediaType: .video, outputSettings: videoSettings(width: first.width, height: first.height, codec: codec))
+            videoInput.expectsMediaDataInRealTime = false
+            let pixelAdaptor = AVAssetWriterInputPixelBufferAdaptor(
+                assetWriterInput: videoInput,
+                sourcePixelBufferAttributes: [
+                    kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
+                    kCVPixelBufferWidthKey as String: first.width,
+                    kCVPixelBufferHeightKey as String: first.height
+                ]
+            )
+            guard candidate.canAdd(videoInput) else { continue }
+            candidate.add(videoInput)
+            if candidate.startWriting() {
+                writer = candidate
+                input = videoInput
+                adaptor = pixelAdaptor
+                break
+            }
+            lastError = candidate.error ?? ClipError.unwritable
+        }
+        guard let writer, let input, let adaptor else { throw lastError }
         writer.startSession(atSourceTime: .zero)
         let fps = CMTimeScale(framesPerSecond)
         for (index, frame) in frames.enumerated() {
@@ -159,21 +175,11 @@ enum ImpactClipWriter {
         return (url, impactIndex, frameCount)
     }
 
-    private static func videoSettings(width: Int, height: Int) -> [String: Any] {
-        let evenWidth = width - width % 2
-        let evenHeight = height - height % 2
-        let hevc: [String: Any] = [
-            AVVideoCodecKey: AVVideoCodecType.hevc,
-            AVVideoWidthKey: evenWidth,
-            AVVideoHeightKey: evenHeight
-        ]
-        if AVAssetWriterInput.canApplyOutputSettings(hevc, forMediaType: .video) {
-            return hevc
-        }
-        return [
-            AVVideoCodecKey: AVVideoCodecType.h264,
-            AVVideoWidthKey: evenWidth,
-            AVVideoHeightKey: evenHeight,
+    private static func videoSettings(width: Int, height: Int, codec: AVVideoCodecType) -> [String: Any] {
+        [
+            AVVideoCodecKey: codec,
+            AVVideoWidthKey: max(2, width - width % 2),
+            AVVideoHeightKey: max(2, height - height % 2),
             AVVideoCompressionPropertiesKey: [AVVideoAverageBitRateKey: 1_500_000]
         ]
     }
