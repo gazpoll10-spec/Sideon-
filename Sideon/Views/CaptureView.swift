@@ -5,7 +5,7 @@ import UIKit
 
 struct CaptureView: View {
     let draft: SessionDraft
-    var onSaved: (MeasuredShot, Double) -> Void
+    var onSaved: (MeasuredShot, Double, ShotLog?, URL?) -> Void
 
     @StateObject private var camera = CameraController()
     @SwiftUI.Environment(\.verticalSizeClass) private var verticalSize
@@ -22,7 +22,7 @@ struct CaptureView: View {
     @State private var processing = false
     @State private var failure: String?
 
-    init(draft: SessionDraft, onSaved: @escaping (MeasuredShot, Double) -> Void) {
+    init(draft: SessionDraft, onSaved: @escaping (MeasuredShot, Double, ShotLog?, URL?) -> Void) {
         self.draft = draft
         self.onSaved = onSaved
         _direction = State(initialValue: draft.flightDirection)
@@ -42,7 +42,7 @@ struct CaptureView: View {
 
                 if processing {
                     processingOverlay
-                } else if camera.authorization == .denied || camera.authorization == .restricted || camera.unsupportedCamera {
+                } else if cameraBlocked && !screenshotTour {
                     unavailable
                 } else {
                     controls
@@ -219,6 +219,17 @@ struct CaptureView: View {
         .padding(24)
         .background(Theme.background.opacity(0.92), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         .padding(.bottom, 40)
+    }
+
+    /// Screenshot runs still use this view. A simulator has no camera picture, so the
+    /// calibration controls stay on the black preview instead of being replaced by the
+    /// "no camera" card. The status line is still the camera controller's own text.
+    private var screenshotTour: Bool {
+        CommandLine.arguments.contains("-screenshotTour")
+    }
+
+    private var cameraBlocked: Bool {
+        camera.authorization == .denied || camera.authorization == .restricted || camera.unsupportedCamera
     }
 
     private var fpsBadge: String {
@@ -400,6 +411,7 @@ struct CaptureView: View {
         Task.detached {
             let tracked = BallTracker.track(frames: images, times: times, options: options)
             let outcome: Result<MeasuredShot, AnalysisError>
+            var savedLog: ShotLog?
             switch tracked {
             case .failure(let error):
                 outcome = .failure(error)
@@ -411,12 +423,15 @@ struct CaptureView: View {
                     environment: environment,
                     frameRate: fps
                 )
+                if case .success(let shot) = outcome {
+                    savedLog = ShotLog.from(track: track, calibration: calibration, framesPerSecond: fps, shot: shot)
+                }
             }
             await MainActor.run {
                 processing = false
                 switch outcome {
                 case .success(let shot):
-                    onSaved(shot, fps)
+                    onSaved(shot, fps, savedLog, nil)
                 case .failure(let error):
                     failure = AnalysisMessages.text(for: error)
                 }

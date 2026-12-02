@@ -96,11 +96,15 @@ public enum ShotAnalyzer {
             ballSpeedMph: estimate.ballSpeedMph,
             launchDeg: estimate.verticalLaunchDeg
         )
+        let horizontal = estimate.horizontalLaunchDeg ?? 0
         let flight = FlightModel.predict(
             ballSpeedMph: estimate.ballSpeedMph,
             verticalLaunchDeg: estimate.verticalLaunchDeg,
-            horizontalLaunchDeg: estimate.horizontalLaunchDeg ?? 0,
+            horizontalLaunchDeg: horizontal,
             spinRpm: spin,
+            spinAxisDeg: estimate.horizontalLaunchDeg == nil
+                ? 0
+                : SpinAxisEstimator.estimatedDegrees(horizontalLaunchDeg: horizontal),
             environment: environment
         )
         var confidence = estimate.measurementConfidence

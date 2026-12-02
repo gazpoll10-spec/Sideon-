@@ -32,6 +32,10 @@ final class ShotRecord {
     var frameRate: Double
     var framesUsed: Int
     var trajectoryData: Data
+    var trackingJSON: Data = Data()
+    var clipFileName: String = ""
+    var actualCarryYards: Double?
+    var actualOfflineYards: Double?
 
     init(
         id: UUID = UUID(),
@@ -61,7 +65,11 @@ final class ShotRecord {
         sourceRaw: String,
         frameRate: Double,
         framesUsed: Int,
-        trajectoryData: Data
+        trajectoryData: Data,
+        trackingJSON: Data = Data(),
+        clipFileName: String = "",
+        actualCarryYards: Double? = nil,
+        actualOfflineYards: Double? = nil
     ) {
         self.id = id
         self.createdAt = createdAt
@@ -91,10 +99,22 @@ final class ShotRecord {
         self.frameRate = frameRate
         self.framesUsed = framesUsed
         self.trajectoryData = trajectoryData
+        self.trackingJSON = trackingJSON
+        self.clipFileName = clipFileName
+        self.actualCarryYards = actualCarryYards
+        self.actualOfflineYards = actualOfflineYards
     }
 
-    convenience init(shot: MeasuredShot, source: ShotSource, frameRate: Double, conditions: Environment) {
+    convenience init(
+        shot: MeasuredShot,
+        source: ShotSource,
+        frameRate: Double,
+        conditions: Environment,
+        log: ShotLog? = nil,
+        clipFileName: String = ""
+    ) {
         let data = (try? JSONEncoder().encode(shot.flight.samples)) ?? Data()
+        let tracking = log.flatMap { try? JSONEncoder().encode($0) } ?? Data()
         self.init(
             clubRaw: shot.club.rawValue,
             ballSpeedMph: shot.ballSpeedMph,
@@ -121,7 +141,9 @@ final class ShotRecord {
             sourceRaw: source.rawValue,
             frameRate: frameRate,
             framesUsed: shot.framesUsed,
-            trajectoryData: data
+            trajectoryData: data,
+            trackingJSON: tracking,
+            clipFileName: clipFileName
         )
     }
 

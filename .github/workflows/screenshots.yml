@@ -1,0 +1,25 @@
+name: Screenshots
+
+# Photographs Sideon in an iPhone simulator. It does not archive or sign, and it
+# does not run the Unsigned IPA job. Run it by hand from the Actions tab.
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - cursor/sideon-screenshots-8523
+
+jobs:
+  screenshots:
+    name: Simulator screenshots
+    runs-on: macos-15-intel
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Capture the setup, capture, result, and history screens
+        run: bash scripts/capture_screenshots.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sideon-screenshots
+          path: screenshots/*.png
+          if-no-files-found: warn
