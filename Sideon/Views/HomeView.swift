@@ -7,12 +7,17 @@ struct HomeView: View {
     @SwiftUI.Environment(\.modelContext) private var modelContext
     @State private var path = NavigationPath()
     @State private var clubFilter = "all"
-    private let screenshots = ScreenshotDirector.shared
+    @AppStorage("sideon.normalise") private var normalise = false
+    @AppStorage("sideon.useCalibration") private var useCalibration = true
+    @AppStorage("sideon.ballType") private var ballRaw = BallType.premium.rawValue
+    @AppStorage("sideon.correctionRevision") private var correctionRevision = 0
+    @ObservedObject private var screenshots = ScreenshotDirector.shared
 
     var body: some View {
         NavigationStack(path: $path) {
             ZStack(alignment: .bottom) {
                 Theme.background.ignoresSafeArea()
+                ScrollViewReader { proxy in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 22) {
                         header
@@ -23,13 +28,25 @@ struct HomeView: View {
                                 latestCard(latest)
                             }
                             filters
+                            normaliseRow
                             averages
                             shotList
+                            DispersionPlot(shots: filtered.map { shot in
+                                let figures = figures(for: shot)
+                                return (carry: figures.carryYards, offline: figures.offlineYards, total: figures.totalYards)
+                            })
+                            .id("dispersion")
                         }
                     }
                     .padding(.horizontal, 20)
                     .padding(.top, 12)
                     .padding(.bottom, 120)
+                }
+                .task(id: screenshots.anchor) {
+                    guard screenshots.anchor == "dispersion" else { return }
+                    try? await Task.sleep(nanoseconds: 250_000_000)
+                    proxy.scrollTo("dispersion", anchor: .top)
+                }
                 }
                 VStack(spacing: 10) {
                     PrimaryButton(title: "Measure a shot", systemImage: "camera") {
@@ -66,17 +83,19 @@ struct HomeView: View {
                         }
                     }
                 case .capture(let draft):
-                    CaptureView(draft: draft) { shot, fps in
-                        openSaved(shot, source: .live, frameRate: fps, draft: draft)
+                    CaptureView(draft: draft) { shot, fps, log, clip in
+                        openSaved(shot, source: .live, frameRate: fps, draft: draft, log: log, clip: clip)
                     }
                 case .video(let draft):
-                    VideoImportView(draft: draft) { shot, fps in
-                        openSaved(shot, source: .video, frameRate: fps, draft: draft)
+                    VideoImportView(draft: draft) { shot, fps, log, clip in
+                        openSaved(shot, source: .video, frameRate: fps, draft: draft, log: log, clip: clip)
                     }
                 case .modelCheck:
                     ModelCheckView()
                 case .settings:
                     SettingsView()
+                case .trackman:
+                    TrackManCompareView()
                 case .shot(let id):
                     ShotDetailView(id: id)
                 }
@@ -133,13 +152,14 @@ struct HomeView: View {
                     Text(shot.club.name)
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(Theme.lime)
+                    if figures(for: shot).normalised { NormalisedBadge() }
                     Spacer()
                     Text(shot.createdAt, format: .dateTime.day().month(.abbreviated).hour().minute())
                         .font(.caption)
                         .foregroundStyle(Theme.muted)
                 }
                 HStack(alignment: .lastTextBaseline, spacing: 8) {
-                    Text(Format.yards(shot.carryYards))
+                    Text(Format.yards(figures(for: shot).carryYards))
                         .font(Theme.display(64))
                         .foregroundStyle(Theme.ink)
                     Text("yd carry")
@@ -202,7 +222,7 @@ struct HomeView: View {
             Eyebrow(text: rows.isEmpty ? "No shots in this filter" : "Average of \(rows.count)")
             if !rows.isEmpty {
                 HStack(spacing: 8) {
-                    StatTile(label: "Carry", value: Format.yards(mean(rows.map(\.carryYards))) + " yd")
+                    StatTile(label: "Carry", value: Format.yards(mean(rows.map { figures(for: $0).carryYards })) + " yd")
                     StatTile(label: "Speed", value: Format.speed(mean(rows.map(\.ballSpeedMph))))
                     StatTile(label: "Launch", value: Format.degrees(mean(rows.map(\.verticalLaunchDeg))))
                 }
@@ -262,8 +282,31 @@ struct HomeView: View {
         return values.reduce(0, +) / Double(values.count)
     }
 
-    private func openSaved(_ shot: MeasuredShot, source: ShotSource, frameRate: Double, draft: SessionDraft) {
-        let record = ShotRecord(shot: shot, source: source, frameRate: frameRate, conditions: draft.environment)
+    private var normaliseRow: some View {
+        HStack {
+            Toggle("Normalise", isOn: $normalise)
+                .tint(Theme.lime)
+                .font(.subheadline)
+            if normalise { NormalisedBadge() }
+        }
+    }
+
+    private func figures(for shot: ShotRecord) -> ShotFigures {
+        _ = correctionRevision
+        return ShotFigures.make(
+            shot: shot,
+            normalise: normalise,
+            useCalibration: useCalibration,
+            ball: BallType(rawValue: ballRaw) ?? .premium,
+            correction: CorrectionStore.correction(for: shot.club)
+        )
+    }
+
+    private func openSaved(_ shot: MeasuredShot, source: ShotSource, frameRate: Double, draft: SessionDraft, log: ShotLog?, clip: URL?) {
+        let record = ShotRecord(shot: shot, source: source, frameRate: frameRate, conditions: draft.environment, log: log)
+        if let clip {
+            record.clipFileName = ShotExport.storeClip(from: clip, id: record.id) ?? ""
+        }
         modelContext.insert(record)
         try? modelContext.save()
         var next = NavigationPath()

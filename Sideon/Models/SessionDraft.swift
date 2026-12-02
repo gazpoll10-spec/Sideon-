@@ -29,6 +29,7 @@ enum Route: Hashable {
     case video(SessionDraft)
     case modelCheck
     case settings
+    case trackman
     case shot(UUID)
 }
 

@@ -40,6 +40,7 @@ final class ScreenshotDirector: ObservableObject {
     }
 
     private func run(_ context: ModelContext) async {
+        UserDefaults.standard.set(false, forKey: "sideon.normalise")
         write("booting")
         try? await Task.sleep(nanoseconds: 400_000_000)
         let featured: UUID
@@ -91,7 +92,54 @@ final class ScreenshotDirector: ObservableObject {
         try? await Task.sleep(nanoseconds: 800_000_000)
         await signal("detail-trajectory")
 
+        UserDefaults.standard.set(true, forKey: "sideon.normalise")
+        UserDefaults.standard.set(BallType.premium.rawValue, forKey: "sideon.ballType")
+        anchor = "topdown"
+        try? await Task.sleep(nanoseconds: 900_000_000)
+        await signal("detail-topdown")
+
+        anchor = "carry"
+        try? await Task.sleep(nanoseconds: 700_000_000)
+        await signal("detail-normalised")
+
+        if let shot = featuredShot(in: context, id: featured) {
+            let correction = CorrectionFit.incorporate(
+                previous: .identity,
+                predictedBallSpeed: shot.ballSpeedMph,
+                predictedLaunchDeg: shot.verticalLaunchDeg,
+                predictedCarry: shot.carryYards,
+                referenceBallSpeed: nil,
+                referenceLaunchDeg: nil,
+                referenceCarry: 265
+            )
+            CorrectionStore.save(correction, for: .driver)
+            try? context.save()
+        }
+        anchor = "actual"
+        try? await Task.sleep(nanoseconds: 800_000_000)
+        await signal("detail-actual")
+
+        setClubFilter(Club.driver.rawValue)
+        anchor = "dispersion"
+        show([])
+        try? await Task.sleep(nanoseconds: 1_000_000_000)
+        await signal("history-dispersion")
+
+        anchor = "normalise"
+        show([.setup])
+        try? await Task.sleep(nanoseconds: 900_000_000)
+        await signal("setup-normalise")
+
+        show([.trackman])
+        try? await Task.sleep(nanoseconds: 900_000_000)
+        await signal("trackman")
+
         write("done")
+    }
+
+    private func featuredShot(in context: ModelContext, id: UUID) -> ShotRecord? {
+        let all = (try? context.fetch(FetchDescriptor<ShotRecord>())) ?? []
+        return all.first { $0.id == id }
     }
 
     private func show(_ routes: [Route]) {
@@ -189,6 +237,8 @@ final class ScreenshotDirector: ObservableObject {
                 framesUsed: 5
             )
         ]
+        featured.actualCarryYards = 265
+        featured.actualOfflineYards = 8
         context.insert(featured)
         for record in others {
             context.insert(record)
@@ -216,11 +266,13 @@ final class ScreenshotDirector: ObservableObject {
             firmness: .normal
         )
         let spin = SpinEstimator.backspinRpm(club: club, ballSpeedMph: ballSpeedMph, launchDeg: launchDeg)
+        let horizontal = horizontalDeg ?? 0
         let flight = FlightModel.predict(
             ballSpeedMph: ballSpeedMph,
             verticalLaunchDeg: launchDeg,
-            horizontalLaunchDeg: horizontalDeg ?? 0,
+            horizontalLaunchDeg: horizontal,
             spinRpm: spin,
+            spinAxisDeg: horizontalDeg == nil ? 0 : SpinAxisEstimator.estimatedDegrees(horizontalLaunchDeg: horizontal),
             environment: conditions
         )
         let measured = MeasuredShot(

@@ -1,7 +1,10 @@
 import GolfLaunchCore
+import SwiftData
 import SwiftUI
 
 struct SettingsView: View {
+    @Query(sort: \ShotRecord.createdAt, order: .reverse) private var shots: [ShotRecord]
+    @State private var shareURL: URL?
     @AppStorage("sideon.temperatureC") private var temperatureC = 15.0
     @AppStorage("sideon.altitudeMetres") private var altitudeMetres = 60.0
     @AppStorage("sideon.humidity") private var humidity = 0.70
@@ -51,6 +54,20 @@ struct SettingsView: View {
                 .pickerStyle(.segmented)
 
                 NavigationLink {
+                    TrackManCompareView()
+                } label: {
+                    Text("Compare with TrackMan")
+                        .font(.system(size: 16, weight: .semibold))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 14)
+                        .background(Theme.raised, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        .foregroundStyle(Theme.ink)
+                }
+                .buttonStyle(.plain)
+
+                exportButtons
+
+                NavigationLink {
                     ModelCheckView()
                 } label: {
                     Text("Check the flight model")
@@ -79,6 +96,27 @@ struct SettingsView: View {
         .background(Theme.background)
         .navigationTitle("Settings")
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var exportButtons: some View {
+        VStack(spacing: 8) {
+            Button("Share shots as JSON") { share(json: true) }
+            Button("Share shots as CSV") { share(json: false) }
+        }
+        .font(.system(size: 16, weight: .semibold))
+        .foregroundStyle(Theme.ink)
+        .sheet(isPresented: Binding(
+            get: { shareURL != nil },
+            set: { if !$0 { shareURL = nil } }
+        )) {
+            if let shareURL {
+                ShareSheet(items: [shareURL])
+            }
+        }
+    }
+
+    private func share(json: Bool) {
+        shareURL = json ? (try? ShotExport.json(shots: shots)) : (try? ShotExport.csv(shots: shots))
     }
 
     private var windText: String {

@@ -6,7 +6,7 @@ import UniformTypeIdentifiers
 
 struct VideoImportView: View {
     let draft: SessionDraft
-    var onSaved: (MeasuredShot, Double) -> Void
+    var onSaved: (MeasuredShot, Double, ShotLog?, URL?) -> Void
 
     @State private var pickerItem: PhotosPickerItem?
     @State private var phase: Phase = .picking
@@ -29,8 +29,9 @@ struct VideoImportView: View {
     @State private var message: String?
     @State private var failure: String?
     @State private var processing = false
+    @State private var keepClip = true
 
-    init(draft: SessionDraft, onSaved: @escaping (MeasuredShot, Double) -> Void) {
+    init(draft: SessionDraft, onSaved: @escaping (MeasuredShot, Double, ShotLog?, URL?) -> Void) {
         self.draft = draft
         self.onSaved = onSaved
         _direction = State(initialValue: draft.flightDirection)
@@ -148,6 +149,9 @@ struct VideoImportView: View {
                     if let failure {
                         Text(failure).font(.footnote).foregroundStyle(Theme.amber)
                     }
+                    Toggle("Keep the clip with the shot", isOn: $keepClip)
+                        .font(.footnote)
+                        .tint(Theme.lime)
                     PrimaryButton(title: processing ? "Tracking…" : "Analyse from this frame", systemImage: "scope") {
                         analyse()
                     }
@@ -339,9 +343,12 @@ struct VideoImportView: View {
         failure = nil
         let club = draft.club
         let environment = draft.environment
+        let clip = keepClip ? videoURL : nil
+        let rate = timeline.fps
         Task.detached {
             let tracked = BallTracker.track(frames: sliceFrames, times: timeline.times, options: options)
             let outcome: Result<MeasuredShot, AnalysisError>
+            var savedLog: ShotLog?
             switch tracked {
             case .failure(let error):
                 outcome = .failure(error)
@@ -351,14 +358,17 @@ struct VideoImportView: View {
                     calibration: calibration,
                     club: club,
                     environment: environment,
-                    frameRate: timeline.fps
+                    frameRate: rate
                 )
+                if case .success(let shot) = outcome {
+                    savedLog = ShotLog.from(track: track, calibration: calibration, framesPerSecond: rate, shot: shot)
+                }
             }
             await MainActor.run {
                 processing = false
                 switch outcome {
                 case .success(let shot):
-                    onSaved(shot, timeline.fps)
+                    onSaved(shot, rate, savedLog, clip)
                 case .failure(let error):
                     failure = AnalysisMessages.text(for: error)
                 }

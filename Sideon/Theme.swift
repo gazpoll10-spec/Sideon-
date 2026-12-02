@@ -36,6 +36,12 @@ enum Format {
         "\(Int((value * 100).rounded()))%"
     }
 
+    static func offline(_ yards: Double) -> String {
+        let rounded = Int(abs(yards).rounded())
+        if rounded == 0 { return "On line" }
+        return "\(rounded) yd \(yards > 0 ? "R" : "L")"
+    }
+
     static func direction(degrees: Double?, confidence: Double) -> String {
         guard let degrees, confidence >= 0.45 else { return "Not resolved" }
         if abs(degrees) < 0.4 { return "Straight" }

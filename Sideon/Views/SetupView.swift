@@ -13,6 +13,8 @@ struct SetupView: View {
     @AppStorage("sideon.cameraDistance") private var cameraDistance = 2.5
     @AppStorage("sideon.flightDirection") private var directionRaw = FlightDirection.imageRight.rawValue
     @AppStorage("sideon.cameraSide") private var sideRaw = CameraSide.rightOfTarget.rawValue
+    @AppStorage("sideon.normalise") private var normalise = false
+    @AppStorage("sideon.ballType") private var ballRaw = BallType.premium.rawValue
     @ObservedObject private var screenshots = ScreenshotDirector.shared
 
     var body: some View {
@@ -85,6 +87,24 @@ struct SetupView: View {
                         .foregroundStyle(Theme.muted)
                 }
 
+                VStack(alignment: .leading, spacing: 10) {
+                    Eyebrow(text: "Normalise")
+                    Toggle("Normalise", isOn: $normalise)
+                        .tint(Theme.lime)
+                    Picker("Ball", selection: ballBinding) {
+                        ForEach(BallType.allCases, id: \.self) { item in
+                            Text(item.label).tag(item)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    Text("Shows carry at sea level, 20°C and no wind, on a flat lie. Premium is the tour ball this model was tuned for. Range balls are shortened. Measured speed and launch stay as filmed, and the raw carry stays on the shot.")
+                        .font(.caption)
+                        .foregroundStyle(Theme.muted)
+                }
+                .padding(14)
+                .background(Theme.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .id("normalise")
+
                 HonestyNote(text: Copy.spinHonesty)
                 PrimaryButton(title: "Open the camera", systemImage: "camera") {
                     onContinue(draft, .camera)
@@ -99,9 +119,9 @@ struct SetupView: View {
         .navigationTitle("Setup")
         .navigationBarTitleDisplayMode(.inline)
         .task(id: screenshots.anchor) {
-            guard screenshots.anchor == "calibration" else { return }
+            guard let anchor = screenshots.anchor, anchor == "calibration" || anchor == "normalise" else { return }
             try? await Task.sleep(nanoseconds: 250_000_000)
-            proxy.scrollTo("calibration", anchor: .top)
+            proxy.scrollTo(anchor, anchor: .top)
         }
         }
     }
@@ -144,6 +164,13 @@ struct SetupView: View {
         Binding(
             get: { FlightDirection(rawValue: directionRaw) ?? .imageRight },
             set: { directionRaw = $0.rawValue }
+        )
+    }
+
+    private var ballBinding: Binding<BallType> {
+        Binding(
+            get: { BallType(rawValue: ballRaw) ?? .premium },
+            set: { ballRaw = $0.rawValue }
         )
     }
 
