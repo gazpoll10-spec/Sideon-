@@ -242,7 +242,7 @@ struct HomeView: View {
                             .frame(width: 36)
                             .foregroundStyle(Theme.lime)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("\(Format.yards(shot.carryYards)) yd")
+                            Text("\(Format.yards(figures(for: shot).carryYards)) yd")
                                 .font(.body.weight(.semibold))
                                 .foregroundStyle(Theme.ink)
                             Text("\(Format.speed(shot.ballSpeedMph)) mph · \(Format.degrees(shot.verticalLaunchDeg))")
