@@ -2,6 +2,7 @@ import AVFoundation
 import CoreMedia
 import CoreVideo
 import Foundation
+import GolfLaunchCore
 
 struct ImpactFrame {
     var time: Double
@@ -166,7 +167,7 @@ enum ImpactClipWriter {
             AVVideoWidthKey: evenWidth,
             AVVideoHeightKey: evenHeight
         ]
-        if AVAssetWriterInput.canApply(outputSettings: hevc, forMediaType: .video) {
+        if AVAssetWriterInput.canApplyOutputSettings(hevc, forMediaType: .video) {
             return hevc
         }
         return [
@@ -252,12 +253,6 @@ enum ClipLibrary {
 
     static func url(for fileName: String) -> URL {
         directory.appendingPathComponent(fileName)
-    }
-
-    static func store(frames: [ImpactFrame], framesPerSecond: Int, impactIndex: Int, id: UUID) throws -> (name: String, impactIndex: Int, frameCount: Int) {
-        let name = "\(id.uuidString).mp4"
-        try ImpactClipWriter.write(frames: frames, framesPerSecond: framesPerSecond, to: url(for: name))
-        return (name, impactIndex, frames.count)
     }
 
     static func importReplay(from source: URL, impact: Double, id: UUID) async -> String? {
