@@ -120,6 +120,14 @@ struct ShotDetailView: View {
                         .foregroundStyle(Theme.muted)
                 }
 
+                if !shot.cameraPlacement.isTrackingSetup {
+                    Text("Filmed face-on. The replay can show the face closing. Ball speed and launch from this angle may be less accurate than side-on.")
+                        .font(.footnote)
+                        .foregroundStyle(Theme.amber)
+                }
+                ImpactReplayView(shot: shot)
+                    .id("replay")
+
                 TrajectoryPlot(
                     samples: figures.samples,
                     carryYards: figures.carryYards,
@@ -158,6 +166,7 @@ struct ShotDetailView: View {
         case "topdown": target = "topdown"
         case "actual": target = "actual"
         case "carry": target = "carry"
+        case "replay": target = "replay"
         default: target = nil
         }
         guard let target else { return }

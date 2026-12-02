@@ -45,7 +45,7 @@ final class ScreenshotDirector: ObservableObject {
         try? await Task.sleep(nanoseconds: 400_000_000)
         let featured: UUID
         do {
-            featured = try seed(context)
+            featured = try await seed(context)
             try context.save()
         } catch {
             write("error \(error)")
@@ -87,6 +87,10 @@ final class ScreenshotDirector: ObservableObject {
         show([.shot(featured)])
         try? await Task.sleep(nanoseconds: 900_000_000)
         await signal("detail")
+
+        anchor = "replay"
+        try? await Task.sleep(nanoseconds: 1_400_000_000)
+        await signal("detail-replay")
 
         anchor = "trajectory"
         try? await Task.sleep(nanoseconds: 800_000_000)
@@ -134,6 +138,11 @@ final class ScreenshotDirector: ObservableObject {
         try? await Task.sleep(nanoseconds: 900_000_000)
         await signal("trackman")
 
+        anchor = "cameraView"
+        show([.setup])
+        try? await Task.sleep(nanoseconds: 800_000_000)
+        await signal("setup-camera")
+
         write("done")
     }
 
@@ -176,12 +185,13 @@ final class ScreenshotDirector: ObservableObject {
             firmness: .normal,
             cameraDistanceMetres: 2.5,
             flightDirection: .imageRight,
-            cameraSide: .rightOfTarget
+            cameraSide: .rightOfTarget,
+            cameraPlacement: .sideOn
         )
     }
 
     @discardableResult
-    private func seed(_ context: ModelContext) throws -> UUID {
+    private func seed(_ context: ModelContext) async throws -> UUID {
         let existing = try context.fetch(FetchDescriptor<ShotRecord>())
         for shot in existing {
             context.delete(shot)
@@ -239,6 +249,16 @@ final class ScreenshotDirector: ObservableObject {
         ]
         featured.actualCarryYards = 265
         featured.actualOfflineYards = 8
+        if let sample = try? await ImpactClipWriter.makeSampleClip() {
+            let stored = ClipLibrary.url(for: "\(featured.id.uuidString).mp4")
+            try? FileManager.default.removeItem(at: stored)
+            try? FileManager.default.copyItem(at: sample.url, to: stored)
+            featured.clipFileName = "\(featured.id.uuidString).mp4"
+            featured.impactFrameIndex = sample.impactIndex
+            featured.replayFrameCount = sample.frameCount
+            featured.impactTimeSeconds = Double(sample.impactIndex) / 240
+            featured.frameRate = 240
+        }
         context.insert(featured)
         for record in others {
             context.insert(record)

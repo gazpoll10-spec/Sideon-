@@ -36,6 +36,11 @@ final class ShotRecord {
     var clipFileName: String = ""
     var actualCarryYards: Double?
     var actualOfflineYards: Double?
+    var cameraViewRaw: String = CameraPlacement.sideOn.rawValue
+    var impactFrameIndex: Int = 0
+    var replayFrameCount: Int = 0
+    var impactTimeSeconds: Double = 0
+    var replayLineJSON: Data = Data()
 
     init(
         id: UUID = UUID(),
@@ -69,7 +74,12 @@ final class ShotRecord {
         trackingJSON: Data = Data(),
         clipFileName: String = "",
         actualCarryYards: Double? = nil,
-        actualOfflineYards: Double? = nil
+        actualOfflineYards: Double? = nil,
+        cameraViewRaw: String = CameraPlacement.sideOn.rawValue,
+        impactFrameIndex: Int = 0,
+        replayFrameCount: Int = 0,
+        impactTimeSeconds: Double = 0,
+        replayLineJSON: Data = Data()
     ) {
         self.id = id
         self.createdAt = createdAt
@@ -103,6 +113,11 @@ final class ShotRecord {
         self.clipFileName = clipFileName
         self.actualCarryYards = actualCarryYards
         self.actualOfflineYards = actualOfflineYards
+        self.cameraViewRaw = cameraViewRaw
+        self.impactFrameIndex = impactFrameIndex
+        self.replayFrameCount = replayFrameCount
+        self.impactTimeSeconds = impactTimeSeconds
+        self.replayLineJSON = replayLineJSON
     }
 
     convenience init(
@@ -158,4 +173,25 @@ final class ShotRecord {
     var horizontal: Double? {
         directionResolved ? horizontalLaunchDeg : nil
     }
+
+    var cameraPlacement: CameraPlacement {
+        CameraPlacement(rawValue: cameraViewRaw) ?? .sideOn
+    }
+
+    var replayLine: ReplayLine? {
+        get {
+            guard !replayLineJSON.isEmpty else { return nil }
+            return try? JSONDecoder().decode(ReplayLine.self, from: replayLineJSON)
+        }
+        set {
+            replayLineJSON = newValue.flatMap { try? JSONEncoder().encode($0) } ?? Data()
+        }
+    }
+}
+
+struct ReplayLine: Codable, Equatable {
+    var x1: Double
+    var y1: Double
+    var x2: Double
+    var y2: Double
 }

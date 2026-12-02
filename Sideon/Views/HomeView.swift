@@ -302,10 +302,22 @@ struct HomeView: View {
         )
     }
 
-    private func openSaved(_ shot: MeasuredShot, source: ShotSource, frameRate: Double, draft: SessionDraft, log: ShotLog?, clip: URL?) {
+    private func openSaved(_ shot: MeasuredShot, source: ShotSource, frameRate: Double, draft: SessionDraft, log: ShotLog?, clip: SavedClip?) {
         let record = ShotRecord(shot: shot, source: source, frameRate: frameRate, conditions: draft.environment, log: log)
+        record.cameraViewRaw = draft.cameraPlacement.rawValue
         if let clip {
-            record.clipFileName = ShotExport.storeClip(from: clip, id: record.id) ?? ""
+            let name = "\(record.id.uuidString).mp4"
+            let destination = ClipLibrary.url(for: name)
+            try? FileManager.default.removeItem(at: destination)
+            if (try? FileManager.default.moveItem(at: clip.url, to: destination)) != nil
+                || (try? FileManager.default.copyItem(at: clip.url, to: destination)) != nil {
+                record.clipFileName = name
+                record.impactFrameIndex = clip.impactIndex
+                record.replayFrameCount = clip.frameCount
+                record.impactTimeSeconds = clip.impactTime
+            }
+            let keep = UserDefaults.standard.integer(forKey: "sideon.clipKeepCount")
+            ClipLibrary.prune(keeping: keep == 0 ? 24 : keep)
         }
         modelContext.insert(record)
         try? modelContext.save()

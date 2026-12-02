@@ -23,6 +23,8 @@ final class CameraController: NSObject, ObservableObject, AVCaptureVideoDataOutp
 
     private let sessionQueue = DispatchQueue(label: "sideon.camera.session")
     private let frames = FrameRing()
+    private let impactClips = ImpactClipBuffer()
+    var keepImpactClips = true
     private var device: AVCaptureDevice?
     private var started = false
     private var frameCounter = 0
@@ -114,6 +116,11 @@ final class CameraController: NSObject, ObservableObject, AVCaptureVideoDataOutp
         frames.snapshot()
     }
 
+    /// Frames from about half a second before the launch to half a second after.
+    func impactClip(around time: Double) -> (frames: [ImpactFrame], impactIndex: Int)? {
+        impactClips.clip(around: time)
+    }
+
     func updateRotation() {
         let angle = Self.angle(for: UIDevice.current.orientation)
         rotationAngle = angle
@@ -125,6 +132,7 @@ final class CameraController: NSObject, ObservableObject, AVCaptureVideoDataOutp
     private func startSessionIfNeeded() {
         guard !started else { return }
         started = true
+        keepImpactClips = UserDefaults.standard.object(forKey: "sideon.keepClips") as? Bool ?? true
         UIDevice.current.beginGeneratingDeviceOrientationNotifications()
         let angle = Self.angle(for: UIDevice.current.orientation)
         rotationAngle = angle
@@ -274,6 +282,9 @@ final class CameraController: NSObject, ObservableObject, AVCaptureVideoDataOutp
               let extracted = FrameExtractor.extract(from: pixelBuffer, maxDimension: 960) else { return }
         let time = CMTimeGetSeconds(CMSampleBufferGetPresentationTimeStamp(sampleBuffer))
         frames.append(image: extracted.image, time: time)
+        if keepImpactClips {
+            impactClips.append(pixelBuffer: pixelBuffer, time: time)
+        }
         frameCounter += 1
 
         var instant = 0.0

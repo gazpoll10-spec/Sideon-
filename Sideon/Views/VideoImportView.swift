@@ -6,7 +6,7 @@ import UniformTypeIdentifiers
 
 struct VideoImportView: View {
     let draft: SessionDraft
-    var onSaved: (MeasuredShot, Double, ShotLog?, URL?) -> Void
+    var onSaved: (MeasuredShot, Double, ShotLog?, SavedClip?) -> Void
 
     @State private var pickerItem: PhotosPickerItem?
     @State private var phase: Phase = .picking
@@ -31,7 +31,7 @@ struct VideoImportView: View {
     @State private var processing = false
     @State private var keepClip = true
 
-    init(draft: SessionDraft, onSaved: @escaping (MeasuredShot, Double, ShotLog?, URL?) -> Void) {
+    init(draft: SessionDraft, onSaved: @escaping (MeasuredShot, Double, ShotLog?, SavedClip?) -> Void) {
         self.draft = draft
         self.onSaved = onSaved
         _direction = State(initialValue: draft.flightDirection)
@@ -149,7 +149,12 @@ struct VideoImportView: View {
                     if let failure {
                         Text(failure).font(.footnote).foregroundStyle(Theme.amber)
                     }
-                    Toggle("Keep the clip with the shot", isOn: $keepClip)
+                    if !draft.cameraPlacement.isTrackingSetup {
+                        Text("This clip is face-on. Good for the clubface. The tracking numbers may be less accurate than side-on.")
+                            .font(.caption)
+                            .foregroundStyle(Theme.amber)
+                    }
+                    Toggle("Keep an impact replay", isOn: $keepClip)
                         .font(.footnote)
                         .tint(Theme.lime)
                     PrimaryButton(title: processing ? "Tracking…" : "Analyse from this frame", systemImage: "scope") {
@@ -343,12 +348,14 @@ struct VideoImportView: View {
         failure = nil
         let club = draft.club
         let environment = draft.environment
-        let clip = keepClip ? videoURL : nil
+        let sourceURL = keepClip ? videoURL : nil
         let rate = timeline.fps
+        let times = timeline.times
         Task.detached {
-            let tracked = BallTracker.track(frames: sliceFrames, times: timeline.times, options: options)
+            let tracked = BallTracker.track(frames: sliceFrames, times: times, options: options)
             let outcome: Result<MeasuredShot, AnalysisError>
             var savedLog: ShotLog?
+            var impactTime = 0.0
             switch tracked {
             case .failure(let error):
                 outcome = .failure(error)
@@ -360,15 +367,34 @@ struct VideoImportView: View {
                     environment: environment,
                     frameRate: rate
                 )
+                impactTime = track.flight.first?.time ?? track.restTime
                 if case .success(let shot) = outcome {
                     savedLog = ShotLog.from(track: track, calibration: calibration, framesPerSecond: rate, shot: shot)
                 }
+            }
+            let savedClip: SavedClip?
+            if let sourceURL, case .success = outcome {
+                let id = UUID()
+                if let name = await ClipLibrary.importReplay(from: sourceURL, impact: impactTime, id: id) {
+                    let index = Int((max(rate, 1) * 0.5).rounded())
+                    let impactInFile = impactTime > 0.5 ? 0.5 : max(0, impactTime)
+                    savedClip = SavedClip(
+                        url: ClipLibrary.url(for: name),
+                        impactIndex: index,
+                        frameCount: max(1, Int(rate.rounded())),
+                        impactTime: impactInFile
+                    )
+                } else {
+                    savedClip = nil
+                }
+            } else {
+                savedClip = nil
             }
             await MainActor.run {
                 processing = false
                 switch outcome {
                 case .success(let shot):
-                    onSaved(shot, rate, savedLog, clip)
+                    onSaved(shot, rate, savedLog, savedClip)
                 case .failure(let error):
                     failure = AnalysisMessages.text(for: error)
                 }

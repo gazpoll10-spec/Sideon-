@@ -13,6 +13,9 @@ struct SetupView: View {
     @AppStorage("sideon.cameraDistance") private var cameraDistance = 2.5
     @AppStorage("sideon.flightDirection") private var directionRaw = FlightDirection.imageRight.rawValue
     @AppStorage("sideon.cameraSide") private var sideRaw = CameraSide.rightOfTarget.rawValue
+    @AppStorage("sideon.cameraView") private var cameraViewRaw = CameraPlacement.sideOn.rawValue
+    @AppStorage("sideon.keepClips") private var keepClips = true
+    @AppStorage("sideon.clipKeepCount") private var clipKeepCount = 24
     @AppStorage("sideon.normalise") private var normalise = false
     @AppStorage("sideon.ballType") private var ballRaw = BallType.premium.rawValue
     @ObservedObject private var screenshots = ScreenshotDirector.shared
@@ -88,6 +91,30 @@ struct SetupView: View {
                 }
 
                 VStack(alignment: .leading, spacing: 10) {
+                    Eyebrow(text: "Camera position")
+                    Picker("View", selection: cameraViewBinding) {
+                        ForEach(CameraPlacement.allCases, id: \.self) { item in
+                            Text(item.label).tag(item)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    Text((CameraPlacement(rawValue: cameraViewRaw) ?? .sideOn).guidance)
+                        .font(.caption)
+                        .foregroundStyle(Theme.muted)
+                    Toggle("Keep impact clips", isOn: $keepClips)
+                        .tint(Theme.lime)
+                    Stepper("Keep the latest \(clipKeepCount)", value: $clipKeepCount, in: 5...60)
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.ink)
+                    Text("Each shot can keep about a second around impact, encoded as a small movie. Older clips are deleted past this count.")
+                        .font(.caption)
+                        .foregroundStyle(Theme.muted)
+                }
+                .padding(14)
+                .background(Theme.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .id("cameraView")
+
+                VStack(alignment: .leading, spacing: 10) {
                     Eyebrow(text: "Normalise")
                     Toggle("Normalise", isOn: $normalise)
                         .tint(Theme.lime)
@@ -119,7 +146,7 @@ struct SetupView: View {
         .navigationTitle("Setup")
         .navigationBarTitleDisplayMode(.inline)
         .task(id: screenshots.anchor) {
-            guard let anchor = screenshots.anchor, anchor == "calibration" || anchor == "normalise" else { return }
+            guard let anchor = screenshots.anchor, anchor == "calibration" || anchor == "normalise" || anchor == "cameraView" else { return }
             try? await Task.sleep(nanoseconds: 250_000_000)
             proxy.scrollTo(anchor, anchor: .top)
         }
@@ -142,7 +169,8 @@ struct SetupView: View {
             firmness: FairwayFirmness(rawValue: firmnessRaw) ?? .normal,
             cameraDistanceMetres: cameraDistance,
             flightDirection: FlightDirection(rawValue: directionRaw) ?? .imageRight,
-            cameraSide: CameraSide(rawValue: sideRaw) ?? .rightOfTarget
+            cameraSide: CameraSide(rawValue: sideRaw) ?? .rightOfTarget,
+            cameraPlacement: CameraPlacement(rawValue: cameraViewRaw) ?? .sideOn
         )
     }
 
@@ -171,6 +199,13 @@ struct SetupView: View {
         Binding(
             get: { BallType(rawValue: ballRaw) ?? .premium },
             set: { ballRaw = $0.rawValue }
+        )
+    }
+
+    private var cameraViewBinding: Binding<CameraPlacement> {
+        Binding(
+            get: { CameraPlacement(rawValue: cameraViewRaw) ?? .sideOn },
+            set: { cameraViewRaw = $0.rawValue }
         )
     }
 
