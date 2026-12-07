@@ -100,8 +100,9 @@ The workflow in `.github/workflows/ci.yml` runs the Linux tests and a simulator 
 
 To make an IPA you can install from Windows:
 
-1. In GitHub, open Actions → CI → Run workflow. That runs the **Unsigned IPA** job.
-2. Download the `Sideon-unsigned-ipa` artifact.
+1. Download the unsigned IPA. No GitHub sign-in is required:
+   https://github.com/gazpoll10-spec/Sideon-/releases/download/latest/Sideon-unsigned.ipa
+2. A push to `main`, or Actions → CI → Run workflow, rebuilds that same file and replaces the `latest` release.
 3. Install [Sideloadly](https://sideloadly.io) on Windows. Plug in the iPhone, trust the computer, and sign in with an Apple ID.
 4. Drop the IPA into Sideloadly and start. Sideloadly re-signs it.
 5. On the iPhone: Settings → General → VPN & Device Management → trust the developer certificate.
